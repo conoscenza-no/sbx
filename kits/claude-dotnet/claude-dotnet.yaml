@@ -1,0 +1,209 @@
+# syntax=docker/sandbox-kit:3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/main/schema/kit.schema.json
+schemaVersion: "3"
+kind: mixin
+displayName: .NET, Aspire, Azure and browser tooling
+description: >-
+  Latest .NET SDK, Aspire CLI, Azure CLI and GitHub CLI, plus Node, Playwright
+  and headless Chromium so the agent can verify its own changes.
+version: "1.0.0"
+
+# Versions are pinned so that builds are reproducible and "latest" is not
+# silently frozen by the build cache. ./update-versions.sh moves every default
+# below to the newest stable release.
+args:
+  dotnetSdkVersion:
+    default: "11.0.101"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: .NET SDK version
+    buildArg: DOTNET_SDK_VERSION
+  dotnetLtsRuntimeVersion:
+    default: "10.0.16"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: LTS ASP.NET Core runtime; Aspire's C# templates target it
+    buildArg: DOTNET_LTS_RUNTIME_VERSION
+  aspireVersion:
+    default: "17.0.2"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Aspire CLI version
+    buildArg: ASPIRE_VERSION
+  azureCliVersion:
+    default: "2.94.1"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Azure CLI version
+    buildArg: AZURE_CLI_VERSION
+  ghVersion:
+    default: "2.108.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: GitHub CLI version
+    buildArg: GH_VERSION
+  nodeVersion:
+    default: "26.15.1"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Node.js LTS version (Playwright runs on it)
+    buildArg: NODE_VERSION
+  playwrightVersion:
+    default: "1.66.1"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Playwright version; it decides the bundled Chromium build
+    buildArg: PLAYWRIGHT_VERSION
+  playwrightCliVersion:
+    default: "0.1.27"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: "@playwright/cli version"
+    buildArg: PLAYWRIGHT_CLI_VERSION
+
+provides:
+  - "dotnet-sdk@${{ kit.args.dotnetSdkVersion }}"
+  - "aspire@${{ kit.args.aspireVersion }}"
+  - "azure-cli@${{ kit.args.azureCliVersion }}"
+  - "gh@${{ kit.args.ghVersion }}"
+  - "node@${{ kit.args.nodeVersion }}"
+  - "playwright@${{ kit.args.playwrightVersion }}"
+
+# The browser's shared libraries are computed against this workload's base.
+requires: [claude]
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          # NuGet and .NET
+          - api.nuget.org:443
+          - www.nuget.org:443
+          - globalcdn.nuget.org:443
+          # Package search; `aspire new` finds its templates through it
+          - azuresearch-usnc.nuget.org:443
+          - azuresearch-ussc.nuget.org:443
+          - dot.net:443
+          - aka.ms:443
+          - builds.dotnet.microsoft.com:443
+          - ci.dot.net:443
+          - aspire.dev:443
+          - learn.microsoft.com:443
+          # Container images used by Aspire integrations
+          - mcr.microsoft.com:443
+          - "*.data.mcr.microsoft.com:443"
+          - registry-1.docker.io:443
+          - auth.docker.io:443
+          - production.cloudflare.docker.com:443
+          # npm, and browser builds for projects pinning another Playwright
+          - registry.npmjs.org:443
+          - cdn.playwright.dev:443
+          - playwright.download.prss.microsoft.com:443
+          # GitHub
+          - github.com:443
+          - api.github.com:443
+          - uploads.github.com:443
+          - codeload.github.com:443
+          - raw.githubusercontent.com:443
+          - objects.githubusercontent.com:443
+          - release-assets.githubusercontent.com:443
+          # Azure sign-in, Resource Manager, Graph and CLI extensions.
+          # Data-plane hosts (storage, Key Vault, ACR, ...) are left out on
+          # purpose: wildcards there would allow egress to anyone's account.
+          - login.microsoftonline.com:443
+          - management.azure.com:443
+          - graph.microsoft.com:443
+          - azcliextensionsync.blob.core.windows.net:443
+          - azcliprod.blob.core.windows.net:443
+          # Log Analytics and Application Insights queries
+          - api.loganalytics.io:443
+          - api.applicationinsights.io:443
+
+  - type: com.docker.sandbox/credential@1
+    name: GitHub access
+    description: GitHub API and git access for gh
+    optional: true
+    config:
+      service: github
+      phase: runtime
+      apiKey:
+        name: GH_TOKEN
+        proxyManaged: true
+        inject:
+          - {domain: api.github.com, header: Authorization, format: "Bearer %s"}
+          - {domain: uploads.github.com, header: Authorization, format: "Bearer %s"}
+          - {domain: github.com, header: Authorization, format: "Bearer %s"}
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command: [/opt/claude-dotnet/setup-trust.sh]
+          user: agent
+          env: [SSL_CERT_DIR, SSL_CERT_FILE, DOTNET_NOLOGO, DOTNET_CLI_TELEMETRY_OPTOUT]
+          description: Trust proxy CA and .NET dev certificate
+        - command: [/opt/claude-dotnet/setup-claude.sh]
+          user: agent
+          description: Set Claude status line and default model
+      startup:
+        # Re-run on boot in case the proxy CA changed. Idempotent.
+        - command: [/opt/claude-dotnet/setup-trust.sh]
+          user: agent
+          env: [SSL_CERT_DIR, SSL_CERT_FILE, DOTNET_NOLOGO, DOTNET_CLI_TELEMETRY_OPTOUT]
+          description: Refresh browser certificate trust
+
+  # Optional: skipped if a skill of the same name already comes from the host.
+  - type: com.docker.sandbox/agent-skill@1
+    name: Playwright CLI
+    optional: true
+    config:
+      path: /opt/claude-dotnet/skills/playwright-cli
+
+  # Inline, so the verification workflow is always in the agent's context.
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      delivery: inline
+      content: |
+        ## .NET, Aspire, Azure and browser tooling
+
+        Preinstalled: `dotnet`, `aspire`, `az`, `gh`, `node`/`npm`,
+        `playwright-cli`, `playwright` and headless `chromium`. Exact versions
+        are in `/opt/claude-dotnet/versions.txt`. Do not reinstall them.
+
+        ### Verify your changes
+
+        Building is not verification. After changing something that runs, run
+        it and observe the result:
+
+        1. `dotnet build` and `dotnet test`.
+        2. Start the app in the background. Aspire solution: `aspire start`,
+           `aspire wait <resource>`, `aspire describe` (state and URLs),
+           `aspire logs <resource>`, and `aspire stop` when done. Otherwise
+           use `dotnet run`.
+        3. For APIs, call the endpoints with `curl`.
+        4. For UI, drive it in a browser, and look at the screenshot:
+           `playwright-cli open <url>`, `playwright-cli snapshot`,
+           `playwright-cli click <ref>`, `playwright-cli console`,
+           `playwright-cli screenshot --filename=/tmp/page.png`,
+           `playwright-cli close`. Use the playwright-cli skill for details.
+        5. Stop what you started.
+
+        For a one-off capture: `playwright screenshot <url> /tmp/page.png`.
+        For a script: `NODE_PATH=/opt/playwright/node_modules node script.cjs`
+        with `require('playwright')`.
+
+        ### Notes
+
+        - There is no display: browsers must run headless (the default).
+        - A project that pins another Playwright version needs its own browser
+          build: `npx playwright install chromium`, or for .NET
+          `node bin/Debug/<tfm>/.playwright/package/cli.js install chromium`.
+          System libraries are already present; skip `--with-deps`.
+        - Runtimes for the latest .NET and the current LTS are installed
+          (`dotnet --list-runtimes`). To run projects targeting another:
+          `curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s --
+          --channel 8.0 --runtime aspnetcore --install-dir /opt/dotnet`.
+        - Chromium trusts the sandbox proxy CA and the ASP.NET Core development
+          certificate, so `https://localhost` works without ignoring errors.
+        - `gh` is authenticated through the host proxy when the user has
+          configured it. `GH_TOKEN` is a placeholder; do not run `gh auth login`.
+        - `az` starts signed out. When Azure access is needed, ask the user to
+          sign in with their limited service principal from their own terminal:
+          `sbx exec -it <sandbox-name> az login --service-principal --username
+          <appId> --tenant <tenant>`. The sandbox name is in `$SANDBOX_NAME`.
+          Never ask for the password in the chat. Access may be limited to one
+          resource group; if a command is denied, tell the user.
+        - Network egress is allowlisted. If a host is blocked, tell the user
+          which one instead of working around it.
