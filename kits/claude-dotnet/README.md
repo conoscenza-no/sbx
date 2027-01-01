@@ -82,6 +82,9 @@ out yourself before removing the sandbox:
 sbx cp scratch:/home/agent/workspace/my-app ./my-app
 ```
 
+To work from a browser instead of the terminal, and keep the sandbox running in
+the background, add the [t3-server](../t3-server/README.md) kit.
+
 ### Reopen, stop and remove
 
 ```sh
@@ -110,12 +113,77 @@ with. To override one version, use e.g. `--kit-arg ghVersion=2.108.0`.
 
 ## Sign in
 
-- **GitHub:** store a token on the host once with `sbx secret set github`, and
-  approve the kit's request when creating the sandbox. The sandbox only sees a
-  placeholder.
+- **GitHub:** store a personal access token on the host, as described below. The
+  sandbox only sees a placeholder.
 - **Azure:** use a service principal limited to one resource group, as described
   below. `sbx secret` can't hold its password, so the sign-in is stored inside
   the sandbox, where the agent can read it.
+
+### GitHub personal access token
+
+The token is used by both `gh` and `git`. Use a fine-grained one, so the agent
+can only reach the repositories you choose.
+
+1. Open <https://github.com/settings/personal-access-tokens/new>, and give the
+   token a name and an expiration date.
+
+2. Under **Resource owner**, pick the account or organization that owns the
+   repositories. A token covers only one owner, and an organization may have to
+   approve it before it works.
+
+3. Under **Repository access**, choose **Only select repositories** and pick the
+   ones the agent needs.
+
+4. Under **Repository permissions**, add:
+
+   | Permission | Access | Needed for |
+   |---|---|---|
+   | Contents | Read and write | Cloning and pushing |
+   | Pull requests | Read and write | Opening pull requests |
+   | Issues, Actions | As needed | Working with issues, reading workflow runs |
+   | Workflows | Read and write | Changing files in `.github/workflows` |
+
+   Only Contents is required. Use read-only access if the agent shouldn't push.
+
+5. Generate the token and copy it. It starts with `github_pat_` and is only
+   shown once.
+
+6. Store it from your own terminal, not the Claude chat, and paste it when
+   asked:
+
+   ```sh
+   sbx secret set github                     # for all sandboxes
+   sbx secret set github --sandbox <name>    # or only an existing one
+   ```
+
+   It also reaches sandboxes that are already running.
+
+7. Check that it works:
+
+   ```sh
+   sbx secret ls
+   sbx exec <name> gh repo view <owner>/<repo>
+   sbx exec <name> git ls-remote https://github.com/<owner>/<repo>.git
+   ```
+
+Clone with `https://` addresses; SSH is not set up in the sandbox. `gh auth
+login` and `gh auth setup-git` are not needed.
+
+To replace an expired token, run `sbx secret set github` again. For
+repositories with different owners, store a separate token per sandbox with
+`--sandbox`.
+
+If you already use `gh` on the host, you can use its sign-in instead. This gives
+the agent the same access as your own `gh`, usually every repository you can
+reach:
+
+```sh
+sbx secret set github --command 'gh auth token'
+```
+
+If git says `could not read Username for 'https://github.com'`, the token is
+missing, expired or has no access to that repository. Sandboxes created before
+git sign-in was fixed in this kit may also need to be recreated.
 
 ### Azure service principal
 

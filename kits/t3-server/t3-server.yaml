@@ -1,0 +1,108 @@
+# syntax=docker/sandbox-kit:3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/main/schema/kit.schema.json
+schemaVersion: "3"
+kind: mixin
+displayName: T3 Code server
+description: >-
+  Runs a T3 Code server in the background and publishes it to the host, so a
+  detached sandbox without a shared folder can be used from a browser.
+version: "1.0.0"
+
+# Pinned for reproducible builds. ./update-versions.sh moves it to the newest
+# stable release.
+args:
+  t3Version:
+    default: "0.1.18"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: T3 Code version
+    buildArg: T3_VERSION
+
+provides:
+  - "t3@${{ kit.args.t3Version }}"
+
+requires: [claude]
+
+# Not required, but when claude-dotnet is present its setup hooks run first.
+integrates: [dotnet-sdk]
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: [/opt/t3-server/serve.sh]
+          user: agent
+          background: true
+          # Hooks only see the variables they declare. T3 starts Claude and
+          # terminals, so they need what a normal agent session has.
+          env:
+            - ASPIRE_CLI_TELEMETRY_OPTOUT
+            - BASH_ENV
+            - CLAUDE_ENV_FILE
+            - DOTNET_CLI_TELEMETRY_OPTOUT
+            - DOTNET_NOLOGO
+            - DOTNET_ROOT
+            - GH_TOKEN
+            - GIT_CONFIG_COUNT
+            - GIT_CONFIG_KEY_0
+            - GIT_CONFIG_VALUE_0
+            - HTTP_PROXY
+            - HTTPS_PROXY
+            - IS_SANDBOX
+            - JAVA_TOOL_OPTIONS
+            - LANG
+            - MCP_GATEWAY_URL
+            - MCP_SENTINEL_TOKEN_NAME
+            - NODE_EXTRA_CA_CERTS
+            - NODE_USE_ENV_PROXY
+            - NO_PROXY
+            - NPM_CONFIG_PREFIX
+            - PLAYWRIGHT_BROWSERS_PATH
+            - PLAYWRIGHT_MCP_EXECUTABLE_PATH
+            - REQUESTS_CA_BUNDLE
+            - SANDBOX_ID
+            - SANDBOX_NAME
+            - SSH_AUTH_SOCK
+            - SSL_CERT_DIR
+            - SSL_CERT_FILE
+            - TZ
+            - WORKSPACE_DIR
+            - http_proxy
+            - https_proxy
+            - no_proxy
+          description: Start the T3 Code server
+
+  # Keep running with no session attached.
+  - type: com.docker.sandbox/long-running@1
+  # Come back after a host reboot. Optional: sbx 0.57 doesn't support it yet.
+  - type: com.docker.sandbox/auto-restart@1
+    optional: true
+
+  # A kit can't choose the host port; `-p 3773:3773` pins it.
+  - type: com.docker.sandbox/port@1
+    config:
+      name: t3
+      container: 3773
+      transport: tcp
+      family: ipv4
+
+  # Without a shared folder, work leaves the sandbox as commits.
+  - type: com.docker.sandbox/git-identity@1
+    description: Attribute commits to your git name and email
+    optional: true
+
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      delivery: inline
+      content: |
+        ## T3 Code server
+
+        A T3 Code server runs in this sandbox on port 3773, and the user may be
+        talking to you through it from a browser on their own machine. Do not
+        stop it. Its log is `~/.t3/server.log`.
+
+        - The user can't see this file system. Push work to a git remote, or
+          tell them which path to copy out with
+          `sbx cp <sandbox-name>:<path> .`. The name is in `$SANDBOX_NAME`.
+        - A web app you start here is not reachable from their browser until
+          they publish its port: `sbx port publish <sandbox-name>
+          <port>:<port>`. It must listen on `0.0.0.0`, not `localhost`.

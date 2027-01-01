@@ -125,7 +125,8 @@ capabilities:
         inject:
           - {domain: api.github.com, header: Authorization, format: "Bearer %s"}
           - {domain: uploads.github.com, header: Authorization, format: "Bearer %s"}
-          - {domain: github.com, header: Authorization, format: "Bearer %s"}
+          # git over HTTPS signs in with basic authentication
+          - {domain: github.com, scheme: basic, username: x-access-token}
 
   - type: com.docker.sandbox/lifecycle@1
     config:
@@ -197,8 +198,11 @@ capabilities:
           --channel 8.0 --runtime aspnetcore --install-dir /opt/dotnet`.
         - Chromium trusts the sandbox proxy CA and the ASP.NET Core development
           certificate, so `https://localhost` works without ignoring errors.
-        - `gh` is authenticated through the host proxy when the user has
-          configured it. `GH_TOKEN` is a placeholder; do not run `gh auth login`.
+        - `gh` and `git` (over `https://`, not SSH) are authenticated to GitHub
+          through the host proxy when the user has configured it. `GH_TOKEN` is
+          a placeholder; do not run `gh auth login` or `gh auth setup-git`. If
+          access fails, ask the user to store a token from their own terminal
+          with `sbx secret set github`, never in the chat.
         - `az` starts signed out. When Azure access is needed, ask the user to
           sign in with their limited service principal from their own terminal:
           `sbx exec -it <sandbox-name> az login --service-principal --username

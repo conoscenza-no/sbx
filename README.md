@@ -8,6 +8,7 @@ which run AI coding agents in isolated environments.
 | Kit | For | What it adds |
 |---|---|---|
 | [claude-dotnet](kits/claude-dotnet/README.md) | Claude Code | .NET SDK, Aspire, Azure CLI, GitHub CLI, and Playwright with headless Chromium |
+| [t3-server](kits/t3-server/README.md) | Claude Code, alone or with claude-dotnet | A background [T3 Code](https://github.com/pingdotgg/t3code) server you open in a browser on the host; no shared folder needed |
 
 ## Use a kit
 
@@ -38,6 +39,25 @@ This needs no settings change, and lets you edit the kit:
 git clone https://github.com/conoscenza-no/sbx.git ~/Sourcecode/sbx
 cd <your-project>
 sbx run claude --kit ~/Sourcecode/sbx/kits/claude-dotnet
+```
+
+### Combine kits
+
+Repeat `--kit` to use several. This starts a background sandbox with the .NET
+tools that you use from a browser; see [t3-server](kits/t3-server/README.md):
+
+```sh
+sbx create claude --name t3 -p 3773:3773 \
+  --kit ~/Sourcecode/sbx/kits/claude-dotnet \
+  --kit ~/Sourcecode/sbx/kits/t3-server
+```
+
+Or straight from GitHub, after [allowing this organization](#from-github):
+
+```sh
+sbx create claude --name t3 -p 3773:3773 \
+  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-dotnet" \
+  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/t3-server"
 ```
 
 Each kit's README covers its options, sign-in and network access.
