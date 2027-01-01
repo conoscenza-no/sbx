@@ -1,0 +1,12 @@
+# Secrets
+.env*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Left behind if update-versions.sh is interrupted
+*.tmp
+
+.DS_Store

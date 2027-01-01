@@ -9,7 +9,7 @@ description: >-
 version: "1.0.0"
 
 # Pinned for reproducible builds. ./update-versions.sh moves it to the newest
-# stable release.
+# stable release, along with the hashes in SHA256SUMS.
 args:
   t3Version:
     default: "0.1.18"
@@ -34,6 +34,7 @@ capabilities:
           background: true
           # Hooks only see the variables they declare. T3 starts Claude and
           # terminals, so they need what a normal agent session has.
+          # SSH_AUTH_SOCK is left out on purpose: it leads to the host's keys.
           env:
             - ASPIRE_CLI_TELEMETRY_OPTOUT
             - BASH_ENV
@@ -61,7 +62,6 @@ capabilities:
             - REQUESTS_CA_BUNDLE
             - SANDBOX_ID
             - SANDBOX_NAME
-            - SSH_AUTH_SOCK
             - SSL_CERT_DIR
             - SSL_CERT_FILE
             - TZ

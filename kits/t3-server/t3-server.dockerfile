@@ -12,11 +12,15 @@ SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
 WORKDIR /dl
 ARG TARGETARCH
 ARG T3_VERSION
+# Checked against hashes kept in this repository, so a release that is replaced
+# later fails the build.
+COPY SHA256SUMS ./
 RUN case "$TARGETARCH" in amd64) a=x64 ;; arm64) a=arm64 ;; *) exit 1 ;; esac; \
     file="t3-${T3_VERSION}-linux-${a}.tar.gz"; \
     base="https://github.com/pingdotgg/t3code/releases/download/v${T3_VERSION}"; \
     curl -fsSLO "$base/$file"; \
-    curl -fsSL "$base/SHA256SUMS" | grep " \*\?$file\$" | sha256sum -c -; \
+    sum="$(grep -F "  $file" SHA256SUMS)" || { echo "no hash for $file in SHA256SUMS" >&2; exit 1; }; \
+    sha256sum -c - <<<"$sum"; \
     mkdir -p /out/opt/t3 /out/usr/local/bin; \
     tar -xzf "$file" -C /out/opt/t3 --strip-components=1 --no-same-owner; \
     ln -s /opt/t3/t3 /out/usr/local/bin/t3; \

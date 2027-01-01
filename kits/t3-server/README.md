@@ -34,26 +34,27 @@ next to the message box.
 
 ### From GitHub
 
-You can start it without cloning this repository. Allow this organization as a
+You can start it without cloning this repository. Allow this repository as a
 kit source once. This replaces the whole list, so include any other sources that
 `sbx settings get kit.allowedSources` shows:
 
 ```sh
 sbx settings set kit.allowedSources \
-  '["docker.io/","dhi.io/","git+https://github.com/conoscenza-no/"]'
+  '["docker.io/","dhi.io/","git+https://github.com/conoscenza-no/sbx.git"]'
 ```
 
-Then create the sandbox and get a sign-in link:
+Then create the sandbox and get a sign-in link. Replace `<commit>` with the full
+hash of a [commit](https://github.com/conoscenza-no/sbx/commits/main) you have
+looked at; without `ref` you get whatever is on `main` at the time:
 
 ```sh
 sbx create claude --name t3 -p 3773:3773 \
-  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-dotnet" \
-  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/t3-server"
+  --kit "git+https://github.com/conoscenza-no/sbx.git#ref=<commit>&dir=kits/claude-dotnet" \
+  --kit "git+https://github.com/conoscenza-no/sbx.git#ref=<commit>&dir=kits/t3-server"
 sbx exec t3 t3-pair
 ```
 
-Leave out the `claude-dotnet` line to run T3 on its own. To pin a version, add
-`ref` with a tag or commit: `...sbx.git#ref=<tag>&dir=kits/t3-server`.
+Leave out the `claude-dotnet` line to run T3 on its own.
 
 ### Come back later
 
@@ -83,9 +84,11 @@ This needs the claude-dotnet kit and a GitHub token stored on the host. See
 [GitHub personal access token](../claude-dotnet/README.md#github-personal-access-token)
 for how to create one and store it.
 
-In T3, clone with the `https://` address; SSH is not available. If T3 suggests
+In T3, clone with the `https://` address, not SSH. If T3 suggests
 `gh auth setup-git` or an SSH key, the token is missing or has no access to the
-repository.
+repository. Don't use your SSH key instead: it can usually reach far more than
+the token. See
+[Turn off SSH agent forwarding](../claude-dotnet/README.md#turn-off-ssh-agent-forwarding).
 
 ### More than one
 
@@ -135,6 +138,9 @@ asks for that, but `sbx` 0.57 doesn't support it yet.
 - The port is published on `127.0.0.1` only, and the server requires pairing.
   Traffic is plain HTTP, so don't publish it on other addresses.
 - Anyone with a pairing link can run commands in the sandbox. Keep it private.
+- Turn off `sbx`'s SSH agent forwarding, which is on by default. Otherwise Claude
+  can use the SSH keys in your host's agent. See
+  [how](../claude-dotnet/README.md#turn-off-ssh-agent-forwarding).
 - Claude runs without permission prompts inside the sandbox, as in other `sbx`
   sessions.
 
@@ -149,14 +155,17 @@ by itself if it crashes.
 
 ## Update
 
-`./update-versions.sh` moves the pinned T3 Code version to the newest stable
-release (needs `curl` and `jq`). New sandboxes pick it up; existing ones keep
-theirs. Update this way rather than from within T3, where the program files are
-read-only.
+`./update-versions.sh` moves the pinned T3 Code version and its hashes to the
+newest stable release (needs `curl` and `jq`). A version without a hash in
+`SHA256SUMS`, such as one set with `--kit-arg t3Version=...`, won't build.
+
+New sandboxes pick up the change; existing ones keep theirs. Update this way
+rather than from within T3, where the program files are read-only.
 
 ## Files
 
 - `t3-server.yaml`: version, port, and what the server may see
+- `SHA256SUMS`: the expected hashes of the T3 Code downloads
 - `t3-server.dockerfile`: downloads T3 Code, checks its hash, and starts it once
   on the real Claude image
 - `scripts/serve.sh`: runs the server; started on every boot

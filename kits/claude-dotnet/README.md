@@ -145,6 +145,13 @@ can only reach the repositories you choose.
 
    Only Contents is required. Use read-only access if the agent shouldn't push.
 
+   Leave out Workflows unless the agent really needs it. Whoever can push a
+   changed workflow can usually read the repository's Actions secrets. Even
+   without it, the agent can change scripts that existing workflows run.
+   Protect the main branch, and keep deployment secrets in
+   [environments](https://docs.github.com/actions/deployment/targeting-different-environments/using-environments-for-deployment)
+   that require approval.
+
 5. Generate the token and copy it. It starts with `github_pat_` and is only
    shown once.
 
@@ -166,7 +173,7 @@ can only reach the repositories you choose.
    sbx exec <name> git ls-remote https://github.com/<owner>/<repo>.git
    ```
 
-Clone with `https://` addresses; SSH is not set up in the sandbox. `gh auth
+Clone with `https://` addresses, not SSH. `gh auth
 login` and `gh auth setup-git` are not needed.
 
 To replace an expired token, run `sbx secret set github` again. For
@@ -184,6 +191,24 @@ sbx secret set github --command 'gh auth token'
 If git says `could not read Username for 'https://github.com'`, the token is
 missing, expired or has no access to that repository. Sandboxes created before
 git sign-in was fixed in this kit may also need to be recreated.
+
+### Turn off SSH agent forwarding
+
+`sbx` lets sandboxes use the keys in your host's SSH agent by default. The keys
+themselves stay on the host, but the agent can sign in with them, and its network
+access includes GitHub's SSH server. A key registered with GitHub then reaches
+every repository you can, whatever the token allows. Turn it off on the host, for
+all sandboxes:
+
+```sh
+sbx settings set ssh.agentForwardingEnabled false
+```
+
+Check an existing sandbox; it should not list any keys:
+
+```sh
+sbx exec <name> ssh-add -l
+```
 
 ### Azure service principal
 
