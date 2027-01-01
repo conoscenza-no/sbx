@@ -25,14 +25,15 @@ sbx settings set kit.allowedSources \
 This replaces the whole list, so include any other sources you already allow
 (`sbx settings get kit.allowedSources` shows them).
 
-Then start a sandbox from your project folder. Replace `<commit>` with the full
-hash of a [commit](https://github.com/conoscenza-no/sbx/commits/main) you have
-looked at. Without `ref` you get whatever is on `main` at the time, and the kit
-runs next to your credentials:
+Then start a sandbox from your project folder. This uses the latest commit on
+`main`:
 
 ```sh
-sbx run claude --kit "git+https://github.com/conoscenza-no/sbx.git#ref=<commit>&dir=kits/claude-dotnet"
+sbx run claude --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-dotnet"
 ```
+
+To stay on a version you have reviewed, add its commit hash:
+`...sbx.git#ref=<hash>&dir=kits/claude-dotnet`.
 
 ### From a local clone
 
@@ -59,8 +60,8 @@ Or straight from GitHub, after [allowing this repository](#from-github):
 
 ```sh
 sbx create claude --name t3 -p 3773:3773 \
-  --kit "git+https://github.com/conoscenza-no/sbx.git#ref=<commit>&dir=kits/claude-dotnet" \
-  --kit "git+https://github.com/conoscenza-no/sbx.git#ref=<commit>&dir=kits/t3-server"
+  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-dotnet" \
+  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/t3-server"
 ```
 
 Each kit's README covers its options, sign-in and network access.

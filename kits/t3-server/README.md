@@ -43,18 +43,18 @@ sbx settings set kit.allowedSources \
   '["docker.io/","dhi.io/","git+https://github.com/conoscenza-no/sbx.git"]'
 ```
 
-Then create the sandbox and get a sign-in link. Replace `<commit>` with the full
-hash of a [commit](https://github.com/conoscenza-no/sbx/commits/main) you have
-looked at; without `ref` you get whatever is on `main` at the time:
+Then create the sandbox from the latest commit on `main`, and get a sign-in link:
 
 ```sh
 sbx create claude --name t3 -p 3773:3773 \
-  --kit "git+https://github.com/conoscenza-no/sbx.git#ref=<commit>&dir=kits/claude-dotnet" \
-  --kit "git+https://github.com/conoscenza-no/sbx.git#ref=<commit>&dir=kits/t3-server"
+  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-dotnet" \
+  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/t3-server"
 sbx exec t3 t3-pair
 ```
 
-Leave out the `claude-dotnet` line to run T3 on its own.
+Leave out the `claude-dotnet` line to run T3 on its own. To stay on a version you
+have reviewed, add its commit hash to both:
+`...sbx.git#ref=<hash>&dir=kits/t3-server`.
 
 ### Come back later
 
