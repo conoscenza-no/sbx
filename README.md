@@ -11,8 +11,28 @@ which run AI coding agents in isolated environments.
 
 ## Use a kit
 
-Clone this repository, then start a sandbox from your project folder with the
-path to the kit:
+### From GitHub
+
+`sbx` only accepts kits from Docker's own sources by default. Allow this
+organization once:
+
+```sh
+sbx settings set kit.allowedSources \
+  '["docker.io/","dhi.io/","git+https://github.com/conoscenza-no/"]'
+```
+
+This replaces the whole list, so include any other sources you already allow
+(`sbx settings get kit.allowedSources` shows them).
+
+Then start a sandbox from your project folder:
+
+```sh
+sbx run claude --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-dotnet"
+```
+
+### From a local clone
+
+This needs no settings change, and lets you edit the kit:
 
 ```sh
 git clone https://github.com/conoscenza-no/sbx.git ~/Sourcecode/sbx
