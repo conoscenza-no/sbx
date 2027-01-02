@@ -9,6 +9,7 @@ which run AI coding agents in isolated environments.
 |---|---|---|
 | [claude-dotnet](kits/claude-dotnet/README.md) | Claude Code | .NET SDK, Aspire, Azure CLI, GitHub CLI, and Playwright with headless Chromium |
 | [t3-server](kits/t3-server/README.md) | Claude Code, alone or with claude-dotnet | A background [T3 Code](https://github.com/pingdotgg/t3code) server you open in a browser on the host; no shared folder needed |
+| [claude-lmstudio](kits/claude-lmstudio/README.md) | Claude Code, alone or with the other kits | Runs Claude Code on a local model in [LM Studio](https://lmstudio.ai) on the host |
 
 ## Use a kit
 

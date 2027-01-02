@@ -1,0 +1,57 @@
+# syntax=docker/sandbox-kit:3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/main/schema/kit.schema.json
+schemaVersion: "3"
+kind: mixin
+displayName: Claude Code with LM Studio
+description: >-
+  Runs Claude Code on a local model served by LM Studio on the host, either
+  instead of Claude's own models or next to them.
+version: "1.0.0"
+
+args:
+  # Not `model`: the claude kit has an arg of that name, which rejects slashes.
+  localModel:
+    default: "qwen/qwen4-35b-a3b"
+    pattern: '^[A-Za-z0-9][A-Za-z0-9._/@:-]*$'
+    description: LM Studio model ID
+  contextLength:
+    default: "65536"
+    pattern: '^[1-9][0-9]{4,6}$'
+    description: Context length the model is loaded with in LM Studio, at least 32768
+  port:
+    default: "1234"
+    pattern: '^[1-9][0-9]{0,4}$'
+    description: LM Studio's port on the host
+  makeDefault:
+    default: "true"
+    enum: ["true", "false"]
+    description: Use the local model for `claude` too, not only for `claude-local`
+
+provides: [claude-lmstudio]
+requires: [claude]
+
+# Not required, but when claude-dotnet is present its setup hooks run first, so
+# its status line is copied too.
+integrates: [dotnet-sdk]
+
+capabilities:
+  # The sandbox connects to host.docker.internal, which the proxy turns into
+  # localhost before it checks this rule. The host-port capability would fit
+  # better, but sbx 0.57 doesn't support it yet.
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "localhost:${{ kit.args.port }}"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command:
+            - /opt/claude-lmstudio/setup.sh
+            - "--model=${{ kit.args.localModel }}"
+            - "--context=${{ kit.args.contextLength }}"
+            - "--port=${{ kit.args.port }}"
+            - "--default=${{ kit.args.makeDefault }}"
+          user: agent
+          description: Configure Claude Code for LM Studio
