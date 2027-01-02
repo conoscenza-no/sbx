@@ -13,7 +13,7 @@ On the host, with a recent version of LM Studio:
 
 ```sh
 lms get qwen/qwen4-35b-a3b@q4_k_m --gguf
-lms load qwen/qwen4-35b-a3b --context-length 65536
+lms load qwen/qwen4-35b-a3b --context-length 131072
 lms server start --port 1234
 ```
 
@@ -27,9 +27,16 @@ To use another model, pick one that supports tool calling and set `localModel`
 (`meta/muse-glimmer-1.5`, 17 GB) reports better coding scores, but is probably
 much slower.
 
-The context length must be at least 32768: Claude Code's own prompt and tools
-take about 20K. Prefer 65536 or more. The kit limits replies to a quarter of the
-context, and replies that are too short can cut off tool calls.
+Use a context length of 131072 if memory allows; the minimum is 32768. For the
+default model, LM Studio estimates that it takes only 1.3 GB more memory than
+65536. Claude Code needs the space:
+
+- Its instructions and tools take about 25K, and it keeps about 30K free for
+  replies and for compacting.
+- LM Studio (seen in 0.4.32) includes cached tokens in `input_tokens` and also
+  reports them separately. Claude Code adds the two, so it sees the context as up
+  to twice as full as it is and compacts early. With 131072, expect that at about
+  50-60K actual tokens; with 65536, after almost every step.
 
 ## Start
 
@@ -137,7 +144,7 @@ Set these with `--kit-arg <name>=<value>` when creating the sandbox:
 | Name | Default | |
 |---|---|---|
 | `localModel` | `qwen/qwen4-35b-a3b` | Model ID, as shown by `lms ls` |
-| `contextLength` | `65536` | The context length the model is loaded with |
+| `contextLength` | `131072` | The context length the model is loaded with |
 | `port` | `1234` | LM Studio's port on the host |
 | `makeDefault` | `true` | `false` keeps `claude` on Claude's own models |
 
@@ -180,6 +187,9 @@ sbx exec <name> curl -s http://host.docker.internal:1234/v1/models
 
 - **No connection:** check `lms server status` on the host, and `sbx policy log
   <name>` for blocked requests.
+- **The conversation is compacted often:** use a longer context. Load the model
+  again with a higher `--context-length`, run the setup again with the same value
+  (see [Options](#options)), and start a new conversation.
 - **"Prompt is too long", or the model forgets its instructions:** load the model
   with a longer context, and set the same `contextLength`.
 - **Errors about unknown fields or beta headers:** add

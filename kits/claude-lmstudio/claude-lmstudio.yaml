@@ -15,7 +15,7 @@ args:
     pattern: '^[A-Za-z0-9][A-Za-z0-9._/@:-]*$'
     description: LM Studio model ID
   contextLength:
-    default: "65536"
+    default: "131072"
     pattern: '^[1-9][0-9]{4,6}$'
     description: Context length the model is loaded with in LM Studio, at least 32768
   port:
