@@ -33,11 +33,18 @@ context, and replies that are too short can cut off tool calls.
 
 ## Start
 
+The GitHub commands need this repository to be
+[allowed as a kit source](../../README.md#from-github) once.
+
 ### Local model only
 
 From your project folder:
 
 ```sh
+# from GitHub
+sbx run claude --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-lmstudio"
+
+# from a local clone
 sbx run claude --kit ~/Sourcecode/sbx/kits/claude-lmstudio
 ```
 
@@ -47,8 +54,18 @@ With `makeDefault=false`, `claude` is left as it is and `claude-local` uses the
 local model:
 
 ```sh
-sbx create claude --name both --kit ~/Sourcecode/sbx/kits/claude-lmstudio \
-  --kit-arg makeDefault=false
+# from GitHub
+sbx create claude --name both --kit-arg makeDefault=false \
+  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-lmstudio"
+
+# from a local clone
+sbx create claude --name both --kit-arg makeDefault=false \
+  --kit ~/Sourcecode/sbx/kits/claude-lmstudio
+```
+
+Then start the local model:
+
+```sh
 sbx exec -it both claude-local
 ```
 
@@ -58,23 +75,60 @@ This lets you choose per thread. See [t3-server](../t3-server/README.md) for
 signing in:
 
 ```sh
-sbx create claude --name t3 -p 3773:3773 \
+# from GitHub
+sbx create claude --name t3 -p 3773:3773 --kit-arg makeDefault=false \
+  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-dotnet" \
+  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/t3-server" \
+  --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-lmstudio"
+
+# from a local clone
+sbx create claude --name t3 -p 3773:3773 --kit-arg makeDefault=false \
   --kit ~/Sourcecode/sbx/kits/claude-dotnet \
   --kit ~/Sourcecode/sbx/kits/t3-server \
-  --kit ~/Sourcecode/sbx/kits/claude-lmstudio --kit-arg makeDefault=false
+  --kit ~/Sourcecode/sbx/kits/claude-lmstudio
 ```
 
-Then, once per sandbox, in **Settings → Providers**:
+Then add the local model as a second Claude provider, once per sandbox:
 
-1. Choose **Add provider**, pick Claude, and name it, for example "Claude (local)".
-2. Set **Config folder** to `~/.claude-local`. No environment variables are needed.
-3. Under **Models**, add `qwen/qwen4-35b-a3b` as a custom model.
+1. Go to **Settings → Providers → Add provider** and choose Claude, even if it's
+   marked **Added**.
+2. Name it, for example "Claude (local)".
+3. Set **Config folder** to `~/.claude-local`. If you don't see the field, look
+   under **Advanced**. No environment variables are needed.
+4. Save. Skip the Claude sign-in if T3 offers it.
 
-Pick that model next to the message box to use it in a thread. The local
-provider also lists Claude's models, but LM Studio doesn't have those.
+The provider should show as ready, with a custom API endpoint. T3 finds
+`qwen/qwen4-35b-a3b` by itself; if it's missing, add it in the provider's
+**Models** section.
+
+To use it in a thread, pick that model next to the message box. T3 also lists
+Claude's models under the local provider, but LM Studio doesn't have them. Hide
+them in the **Models** section to avoid picking one by mistake. To use the local
+model for new threads by default, go to **Settings → Threads**.
 
 Moving a thread from the local provider to the normal one sends its history to
 Anthropic.
+
+## Check which model is used
+
+Don't ask the model: Claude Code's instructions can make it say it's Claude.
+
+To watch requests arrive, run this on the host while you send a message:
+
+```sh
+lms log stream
+```
+
+To see which model wrote each earlier reply, use the command below.
+`~/.claude-local` is the local setup and `~/.claude` the normal one, which is
+also local unless you set `makeDefault=false`. Times are in UTC, and
+`<synthetic>` marks messages from Claude Code itself, such as errors.
+
+```sh
+sbx exec <name> bash -c 'for d in ~/.claude ~/.claude-local; do echo "== $d"
+find $d/projects -name "*.jsonl" 2>/dev/null | xargs -r cat |
+jq -r "select(.type==\"assistant\")|.timestamp[0:16]+\" \"+.message.model" | sort | uniq -c | tail; done'
+```
 
 ## Options
 
@@ -99,7 +153,13 @@ sbx exec <name> /opt/claude-lmstudio/setup.sh \
 ## Good to know
 
 - **Privacy:** prompts and code go to LM Studio, and telemetry is turned off. The
-  sandbox can still reach Anthropic and other allowed hosts.
+  sandbox can still reach Anthropic and other allowed hosts. To block Anthropic in
+  a sandbox that only uses the local model:
+
+  ```sh
+  sbx policy deny network --sandbox <name> api.anthropic.com:443
+  ```
+
 - **Access to the host:** the sandbox can use everything LM Studio's server
   offers on that port, but no other port on your machine.
 - **Shared setup:** `~/.claude-local` starts as a copy of the normal settings, and

@@ -33,6 +33,13 @@ Then start a sandbox from your project folder. This uses the latest commit on
 sbx run claude --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-dotnet"
 ```
 
+Or, for a local model in LM Studio (see
+[claude-lmstudio](kits/claude-lmstudio/README.md) for preparing it):
+
+```sh
+sbx run claude --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-lmstudio"
+```
+
 To stay on a version you have reviewed, add its commit hash:
 `...sbx.git#ref=<hash>&dir=kits/claude-dotnet`.
 

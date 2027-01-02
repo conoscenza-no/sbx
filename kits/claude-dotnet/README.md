@@ -23,6 +23,14 @@ ASP.NET Core development certificate, so `https://localhost` just works.
 The first start builds the kit, which takes a minute or two; later sandboxes
 reuse the build. Use the kit's full path; `--kit .` is rejected.
 
+The examples use a local clone. To run the kit straight from GitHub,
+[allow this repository](../../README.md#from-github) once, and replace the path
+after `--kit` with the address:
+
+```sh
+sbx run claude --kit "git+https://github.com/conoscenza-no/sbx.git#dir=kits/claude-dotnet"
+```
+
 ### Shared folder (default)
 
 Run it from your project folder:
